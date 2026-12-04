@@ -83,6 +83,8 @@ const SAMPLES = {
 };
 
 function seed() {
+  if (!vfs.existsSync('/storage/emulated/0')) vfs.mkdirSync('/storage/emulated/0', { recursive: true });
+  if (!vfs.existsSync('/storage/emulated/0/Download')) vfs.mkdirSync('/storage/emulated/0/Download', { recursive: true });
   if (vfs.existsSync(HOME)) { if (!vfs.existsSync(PROFILE + '/rexx')) vfs.mkdirSync(PROFILE + '/rexx', { recursive: true }); return false; }
   vfs.mkdirSync(HOME, { recursive: true });
   vfs.mkdirSync(PROFILE + '/rexx', { recursive: true });
