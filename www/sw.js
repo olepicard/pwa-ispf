@@ -1,6 +1,6 @@
 // lspf PWA service worker: the application works offline once installed.
 // The version and the list of files are filled in by build.js (the cache name changes with the content).
-const CACHE = 'lspf-pwa-c2ca26d8701b';
+const CACHE = 'lspf-pwa-2d208b55c5b8';
 const FILES = ["./","index.html","app.css","lspf-bundle.js","manifest.webmanifest","icons/icon-32.png","icons/icon-48.png","icons/icon-96.png","icons/icon-144.png","icons/icon-192.png","icons/icon-256.png","icons/icon-512.png","icons/icon-maskable-512.png"];
 
 self.addEventListener('install', (e) => {
