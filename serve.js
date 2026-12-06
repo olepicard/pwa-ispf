@@ -26,14 +26,24 @@ const TYPES = {
 };
 
 function serve(req, res) {
-  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // [SECURITE SEC-09] URL malformée (%E0%A4%A -> URIError) ou octet nul (%00 -> ERR_INVALID_ARG_VALUE levé par
+  // fs.readFile) : l'exception non attrapée arrêtait le serveur.  Le contrôle startsWith(ROOT) sans séparateur
+  // laissait aussi passer un répertoire voisin (www-x/...).  Retour arrière : lignes AVANT.
+  // AVANT : let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let p;
+  try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400); res.end(); return; }
+  if (p.includes('\0')) { res.writeHead(400); res.end(); return; }
   if (p.endsWith('/')) p += 'index.html';
   const f = path.resolve(ROOT, '.' + p);
-  if (!f.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+  // AVANT : if (!f.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+  if (f !== ROOT && !f.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
   fs.readFile(f, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); return; }
     const type = TYPES[path.extname(f)] || 'application/octet-stream';
-    const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache' };
+    // [SECURITE SEC-09] en-têtes de durcissement (pas de sniffing MIME, pas d'intégration dans un cadre tiers)
+    // AVANT : const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache' };
+    const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' };
     if (path.basename(f) === 'sw.js') headers['Service-Worker-Allowed'] = '/';
     if (/gzip/.test(req.headers['accept-encoding'] || '') && /text|javascript|json|manifest/.test(type) && data.length > 1024) {
       headers['Content-Encoding'] = 'gzip';

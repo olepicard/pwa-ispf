@@ -2,6 +2,10 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- [SECURITE SEC-21] Content Security Policy : seul le code et les ressources de l'application elle-même sont
+       chargés (pas de script en ligne, pas d'eval, aucun domaine tiers) ; défense en profondeur contre une injection
+       HTML.  Retour arrière : supprimer cette balise meta. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">

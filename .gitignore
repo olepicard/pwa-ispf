@@ -1,0 +1,3 @@
+# [SECURITE SEC-22] www/ est régénéré par "node build.js" ; il reste versionné car le workflow GitHub Pages publie
+# www/ tel quel (il ne lance pas build.js).  Retour arrière : supprimer ce fichier.
+node_modules/

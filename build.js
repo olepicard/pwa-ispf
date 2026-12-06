@@ -213,7 +213,7 @@ function icon(logo, size, maskable) {
 // ---------------------------------------------------------------------------------------------------------------
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'icons'), { recursive: true });
-for (const f of fs.readdirSync(path.join(HERE, 'public'), { withFileTypes: true })) if (f.isFile()) fs.copyFileSync(path.join(HERE, 'public', f.name), path.join(OUT, f.name));
+for (const f of fs.readdirSync(path.join(HERE, 'public'))) fs.copyFileSync(path.join(HERE, 'public', f), path.join(OUT, f));
 fs.writeFileSync(path.join(OUT, 'lspf-bundle.js'), bundle);
 const logo = logoSampler(LOGO);
 const ICONS = [32, 48, 96, 144, 192, 256, 512].map((n) => [`icons/icon-${n}.png`, icon(logo, n, false)]);

@@ -102,16 +102,11 @@ function load() {
     term.key('f3'); await tick();
     assert.match(term.text(), /Option ===>/);
   });
-  await test('3.4 file list of the home directory and REFLIST default Android storage', async () => {
+  await test('3.4 file list of the home directory', async () => {
     term.type('3.4'); term.key('enter'); await tick();
     const t = term.text();
     assert.match(t, /LISEZMOI\.txt/);
     assert.match(t, /exemples/);
-    term.type('REFLIST'); term.key('enter'); await tick();
-    const refl = term.text();
-    assert.match(refl, /\/storage\/emulated\/0/);
-    assert.match(refl, /\/storage\/emulated\/0\/Download/);
-    term.key('f3'); await tick();        // close REFLIST
     term.key('f3'); await tick();        // back to the primary menu (a second F3 would end the session)
     assert.match(term.text(), /Option ===>/);
   });

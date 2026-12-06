@@ -287,6 +287,8 @@ async function test(name, fn) {
   await test('Android share target: the shared file is copied into ~/partages and opened in VIEW, F3 = primary menu', async () => {
     const m = await cdp.send('Page.getAppManifest');
     assert.match(m.data, /"share_target"/);
+    // [SECURITE SEC-10] l'import d'un partage demande confirmation (confirm) : acceptée automatiquement ici
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.confirm = () => true;' });
     // what Android does: a POST multipart navigation to the share_target action, answered by the service worker
     await cdp.eval(`(() => {
       const form = document.createElement('form');

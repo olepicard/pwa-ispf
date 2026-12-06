@@ -83,8 +83,6 @@ const SAMPLES = {
 };
 
 function seed() {
-  if (!vfs.existsSync('/storage/emulated/0')) vfs.mkdirSync('/storage/emulated/0', { recursive: true });
-  if (!vfs.existsSync('/storage/emulated/0/Download')) vfs.mkdirSync('/storage/emulated/0/Download', { recursive: true });
   if (vfs.existsSync(HOME)) { if (!vfs.existsSync(PROFILE + '/rexx')) vfs.mkdirSync(PROFILE + '/rexx', { recursive: true }); return false; }
   vfs.mkdirSync(HOME, { recursive: true });
   vfs.mkdirSync(PROFILE + '/rexx', { recursive: true });
@@ -254,8 +252,13 @@ function updateFKeys() {
   for (const b of document.querySelectorAll('#fkeys .k')) {
     const n = +b.dataset.n + (state.shift ? 12 : 0);
     const label = pfLabel(n);
-    const html = `<b>F${n}</b><small>${label.replace(/[<>&]/g, '')}</small>`;
-    if (b.innerHTML !== html) b.innerHTML = html;
+    // [SECURITE SEC-21] libellé (vient du profil KEYS) posé par textContent et non plus innerHTML : plus aucune
+    // interprétation HTML, même si le nettoyage <>& était contourné.  Retour arrière : lignes AVANT.
+    // AVANT : const html = `<b>F${n}</b><small>${label.replace(/[<>&]/g, '')}</small>`;
+    // AVANT : if (b.innerHTML !== html) b.innerHTML = html;
+    const fk = b.querySelector('b'), sm = b.querySelector('small');
+    if (fk && fk.textContent !== 'F' + n) fk.textContent = 'F' + n;
+    if (sm && sm.textContent !== label) sm.textContent = label;
   }
   document.querySelector('.k-shift').classList.toggle('on', state.shift);
   document.querySelector('.k-ins').classList.toggle('on', state.term.insertMode);
@@ -335,15 +338,32 @@ async function restore(file) {
   let o;
   try { o = JSON.parse(await file.text()); } catch (e) { toast('Fichier de sauvegarde illisible.'); return; }
   if (!o || o.format !== 'lspf-pwa-backup' || !Array.isArray(o.files)) { toast('Ce fichier n\'est pas une sauvegarde lspf.'); return; }
-  if (!confirm(`Remplacer tous vos fichiers par les ${o.files.length} éléments de la sauvegarde du ${(o.date || '').slice(0, 10)} ?`)) return;
-  await wipeUserFiles();
-  for (const f of o.files.sort((a, b) => (a.path < b.path ? -1 : 1))) {
-    if (vfs.isRO(f.path)) continue;
-    if (f.type === 'dir') vfs.mkdirSync(f.path, { recursive: true });
-    else {
-      vfs.mkdirSync(path.dirname(f.path), { recursive: true });
-      vfs.writeFileSync(f.path, latin1Encode(atob(f.data)));
+  // [SECURITE SEC-11] toutes les entrées sont validées et décodées AVANT d'effacer les fichiers actuels.  Avant,
+  // wipeUserFiles() passait d'abord : une entrée invalide (base64 incorrect, chemin vers /lspf en lecture seule,
+  // "/home/../lspf/x") interrompait la restauration une fois tout effacé.
+  // Retour arrière : remettre la boucle AVANT (isRO / mkdirSync / writeFileSync(atob)) après wipeUserFiles().
+  const entries = [];
+  try {
+    for (const f of o.files) {
+      if (!f || typeof f.path !== 'string' || !f.path.startsWith('/')) throw new Error(`chemin invalide : ${f && f.path}`);
+      const p = path.resolve(f.path);                                    // "/a/../b" normalisé avant le test isRO
+      if (vfs.isRO(p)) continue;
+      if (f.type === 'dir') entries.push({ p, dir: true });
+      else if (f.type === 'file' && typeof f.data === 'string') entries.push({ p, data: latin1Encode(atob(f.data)) });
+      else throw new Error(`entrée invalide : ${f.path}`);
     }
+  } catch (e) { toast('Sauvegarde invalide, rien n\'a été modifié : ' + e.message, 5000); return; }
+  if (!confirm(`Remplacer tous vos fichiers par les ${entries.length} éléments de la sauvegarde du ${String(o.date || '').slice(0, 10)} ?`)) return;
+  await wipeUserFiles();
+  // AVANT : for (const f of o.files.sort(...)) { if (vfs.isRO(f.path)) continue; ... vfs.writeFileSync(f.path, latin1Encode(atob(f.data))); }
+  for (const e of entries.sort((a, b) => (a.p < b.p ? -1 : 1))) {
+    try {
+      if (e.dir) vfs.mkdirSync(e.p, { recursive: true });
+      else {
+        vfs.mkdirSync(path.dirname(e.p), { recursive: true });
+        vfs.writeFileSync(e.p, e.data);
+      }
+    } catch (err) { console.error('restore', e.p, err); }
   }
   if (vfs.backend) await vfs.backend.flush();
   location.reload();
@@ -381,6 +401,23 @@ async function receiveShared(id) {
     const c = await caches.open('lspf-share');
     const reqs = (await c.keys()).filter(r => new URL(r.url).pathname.includes(`/__share__/${id}/`))
       .sort((a, b) => +a.url.split('/').pop() - +b.url.split('/').pop());
+    // [SECURITE SEC-10] le service worker accepte le POST /share-target quelle que soit la page d'origine : n'importe
+    // quel site pouvait, par un formulaire soumis en JavaScript, déposer des fichiers dans ~/partages et les ouvrir
+    // en VIEW.  Le partage Android n'est donc importé qu'après confirmation de l'utilisateur.
+    // Retour arrière : supprimer le bloc "if" suivant.
+    if (reqs.length && typeof confirm === 'function') {
+      const names = [];
+      for (const r of reqs.slice(0, 5)) {
+        const res = await c.match(r);
+        let n = (res && res.headers.get('X-Name')) || 'partage';
+        try { n = decodeURIComponent(n); } catch (e) { /* keep it */ }
+        names.push(n.replace(/[\x00-\x1f\x7f-\x9f]/g, '_').slice(0, 80));
+      }
+      if (!confirm(`Recevoir ${reqs.length} fichier(s) partagé(s) dans ${SHARE_DIR} ?\n\n${names.join('\n')}${reqs.length > 5 ? '\n…' : ''}`)) {
+        for (const r of await c.keys()) await c.delete(r);
+        return [];
+      }
+    }
     for (const r of reqs) {
       const res = await c.match(r);
       if (res) {

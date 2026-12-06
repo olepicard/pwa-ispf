@@ -51,14 +51,24 @@ function fixedTables() {
   }
 }
 
-function inflateRawSync(input) {
+// [SECURITE SEC-03] option maxOutputLength comme dans Node : sans elle, le tampon doublait sans limite et une bombe
+// de décompression faisait planter l'onglet.  Au-delà de la limite : RangeError (code ERR_BUFFER_TOO_LARGE).
+// Plafond par défaut 1 Go (mémoire d'un onglet mobile).
+// Retour arrière : signature inflateRawSync(input), supprimer "max" et le test dans need() (lignes AVANT).
+const INFLATE_DEFAULT_MAX = 1024 * 1024 * 1024;
+// AVANT : function inflateRawSync(input) {
+function inflateRawSync(input, opts) {
+  const max = (opts && opts.maxOutputLength) || INFLATE_DEFAULT_MAX;
   const src = input instanceof Uint8Array ? input : VBuffer.from(input);
   let pos = 0, bitBuf = 0, bitCnt = 0;
-  let out = new Uint8Array(Math.max(1024, src.length * 4)), outLen = 0;
+  // AVANT : let out = new Uint8Array(Math.max(1024, src.length * 4)), outLen = 0;
+  let out = new Uint8Array(Math.min(max, Math.max(1024, src.length * 4))), outLen = 0;
   const need = (n) => {
     if (outLen + n <= out.length) return;
+    if (outLen + n > max) { const e = new RangeError(`Cannot create a Buffer larger than ${max} bytes`); e.code = 'ERR_BUFFER_TOO_LARGE'; throw e; }
     let size = out.length * 2;
     while (size < outLen + n) size *= 2;
+    size = Math.min(size, max);
     const o = new Uint8Array(size); o.set(out.subarray(0, outLen)); out = o;
   };
   const bits = (n) => {
