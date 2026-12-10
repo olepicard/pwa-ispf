@@ -89,7 +89,7 @@ function load() {
     click(row, col, button = 0) { this.emit('key', { name: 'mouse', button, row, col }); this.emit('key', { name: 'mouseup', button, row, col }); },
   });
   const { Session } = req('/lspf/lib/session.js');
-  const session = new Session({ root: '/lspf', zuprof: L.PROFILE, user: 'lspf', version: 'test', terminal: term });
+  const session = new Session({ root: '/lspf', zuprof: L.PROFILE, user: 'lspf', version: 'test', buildDate: ctx.__LSPF_BUILD__.date, terminal: term });
   let ended = false;
   session.start({ pgm: 'PMAIN0A', parm: '', newappl: 'ISP', newpool: true }).then(() => { ended = true; });
   await tick(80);
@@ -97,6 +97,7 @@ function load() {
 
   await test('primary menu, help panel', async () => {
     assert.match(term.text(), /Option ===>/);
+    assert.match(term.text(), /Generated \d{4}-\d{2}-\d{2}/);
     term.key('f1'); await tick();
     assert.match(term.text(), /Tutorial|Help|HELP|Aide/);
     term.key('f3'); await tick();
