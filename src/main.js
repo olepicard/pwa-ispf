@@ -126,7 +126,7 @@ function startSession(sel, then) {
   const term = state.term;
   term.removeAllListeners('key');
   term.removeAllListeners('resize');
-  const config = { root: '/lspf', zuprof: PROFILE, user: proc.env.USER, version: BUILD.version + '-pwa', terminal: term };
+  const config = { root: '/lspf', zuprof: PROFILE, user: proc.env.USER, version: BUILD.version + '-pwa', buildDate: BUILD.date, terminal: term };
   const s = new Session(config);
   state.session = s;
   state.ended = false;
